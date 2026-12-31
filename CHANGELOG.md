@@ -57,5 +57,5 @@ First public release.
 - Explicit empty `GIF_PATH` (text-badge mode) wrongly overridden by the
   bundled-GIF fallback.
 
-[Unreleased]: https://github.com/OWNER/water-pet/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/OWNER/water-pet/releases/tag/v1.0.0
+[Unreleased]: https://github.com/SubasriSankari/water-pet/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/SubasriSankari/water-pet/releases/tag/v1.0.0
