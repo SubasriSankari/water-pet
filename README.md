@@ -20,6 +20,8 @@ Built with PyQt6. Near-zero CPU and ~40 MB RAM while idle.
 - ⏯️ Tray menu: last/next reminder times, Remind Now, Pause/Resume,
   Start with Windows, Restart (reload config), Exit
 - 🔒 Single-instance guard with crash-safe stale-lock recovery
+- ⚙️ `config.json` for all settings (auto-created on first run); pause state
+  and the running countdown survive restarts and reboots
 - 🛠️ `water_pet_ctl.py` controller: `status | start | stop | enable | disable`
 
 ## Install & run
@@ -78,8 +80,10 @@ One Python process runs a Qt event loop and sleeps between reminders:
 
 ## Customize
 
-Everything lives in the `CONFIG` dict at the bottom of `water_pet.pyw`.
-Edit it, then tray → Restart (reload config).
+On first run the app creates **`config.json`** next to the script (or exe)
+with all defaults. Edit that file, then tray → Restart (reload config).
+Unknown keys are ignored; a broken file falls back to defaults. The
+defaults themselves live in `DEFAULT_CONFIG` inside `water_pet.pyw`.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -166,6 +170,10 @@ exe bundles PyQt6, which is GPLv3 — see [NOTICE](NOTICE.md).
   extra launches exit silently. Use the tray or `water_pet_ctl.py status`.
 - **Pet missed while away** — a pet that spawns while the screen is locked
   walks invisibly; reminders due during sleep fire right after wake.
+- **After restart/reboot** — pause state and the running countdown are
+  restored from the previous run. A reminder that came due while the app
+  was off fires ~60 s after the next start (grace period, so login isn't
+  greeted by an instant pet).
 - **Stutter when crossing monitors with different DPI scaling** — Windows
   rescales the window at the boundary; set `ALL_SCREENS` to `False` if it
   bothers you.

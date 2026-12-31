@@ -8,6 +8,24 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 Nothing yet.
 
+## [1.1.0] — 2026-12-31
+
+### Added
+- **External configuration**: settings now live in `config.json` next to
+  the script/exe, auto-created from defaults on first run. Edit and use
+  tray → Restart (reload config); no code editing or exe rebuild needed.
+  Unknown keys are ignored and a broken file falls back to defaults.
+- **Persistent state**: pause state and the running countdown survive
+  restarts and reboots. An overdue reminder fires ~60 s after the next
+  start (grace period) instead of being forgotten. The tray's Pause/Resume
+  label reflects the restored state.
+
+### Changed
+- The in-script `CONFIG` dict is now `DEFAULT_CONFIG` (defaults only).
+- The status file in the temp directory is kept on exit (it doubles as the
+  persisted state); the controller still only reports times while the app
+  is running.
+
 ## [1.0.0] — 2026-12-31
 
 First public release.
@@ -57,5 +75,6 @@ First public release.
 - Explicit empty `GIF_PATH` (text-badge mode) wrongly overridden by the
   bundled-GIF fallback.
 
-[Unreleased]: https://github.com/SubasriSankari/water-pet/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/SubasriSankari/water-pet/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/SubasriSankari/water-pet/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/SubasriSankari/water-pet/releases/tag/v1.0.0

@@ -22,8 +22,22 @@ if sys.platform == "win32":
     import winreg
     import winsound
 
-# Status file: lets the controller script show last/next reminder times.
+__version__ = "1.1.0"
+
+# Status/state file: shows last/next times to the controller script AND
+# persists pause state + the running countdown across restarts and reboots.
 STATUS_FILE = os.path.join(tempfile.gettempdir(), "water_pet_status.json")
+
+
+def _app_dir() -> str:
+    """Folder the app lives in: the exe's folder when frozen, else the
+    script's folder. config.json lives here."""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+CONFIG_FILE = os.path.join(_app_dir(), "config.json")
 
 # Name of the autostart entry in the Windows registry (current user only).
 STARTUP_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -379,6 +393,7 @@ class WaterReminderApp:
         #    within ~30 s of waking up instead.
         self._interval = timedelta(minutes=self._cfg["INTERVAL_MINUTES"])
         self._next_due: datetime | None = datetime.now() + self._interval
+        self._restore_state()                # pause + countdown survive restarts
         tick_s = max(1, min(30, int(self._interval.total_seconds()) // 10))
         self._timer = QTimer()
         self._timer.setTimerType(Qt.TimerType.CoarseTimer)
@@ -398,7 +413,8 @@ class WaterReminderApp:
         act_now = QAction("💧 Remind Now", self._menu)
         act_now.triggered.connect(self.spawn_pet)
 
-        self._act_pause = QAction("⏸️ Pause", self._menu)
+        self._act_pause = QAction(
+            "▶️ Resume" if self._paused else "⏸️ Pause", self._menu)
         self._act_pause.triggered.connect(self._toggle_pause)
 
         # Checkable autostart toggle, reflects the real registry state.
@@ -451,6 +467,24 @@ class WaterReminderApp:
         p.drawEllipse(22, 34, 9, 13)
         p.end()
         return QIcon(pm)
+
+    # ── State restore: pause + countdown survive restart and reboot ──
+    def _restore_state(self):
+        """Pick up where the previous run left off, from the status file
+        it kept writing. Missing/broken file -> fresh defaults."""
+        try:
+            with open(STATUS_FILE, encoding="utf-8") as f:
+                st = json.load(f)
+            self._paused = bool(st.get("paused", False))
+            if st.get("last_reminder"):
+                self._last_reminder = datetime.fromisoformat(st["last_reminder"])
+            if st.get("next_reminder"):
+                due = datetime.fromisoformat(st["next_reminder"])
+                # An overdue reminder (e.g. after a reboot) fires soon, but
+                # with a 60 s grace so login isn't greeted by an instant pet.
+                self._next_due = max(due, datetime.now() + timedelta(seconds=60))
+        except (OSError, ValueError, TypeError):
+            pass
 
     # ── Heartbeat: spawn when the wall-clock due time has passed ──
     def _tick(self):
@@ -558,10 +592,10 @@ class WaterReminderApp:
         if self._pet is not None:
             self._pet._despawn()
         self._tray.hide()
-        try:
-            os.remove(STATUS_FILE)           # stale times mislead the controller
-        except OSError:
-            pass
+        # The status file is deliberately KEPT: the next run restores pause
+        # state and the countdown from it. The controller only reads it
+        # while the app is running, so it never shows stale times.
+        self._write_status()
         self.app.quit()
 
     def run(self) -> int:
@@ -569,9 +603,11 @@ class WaterReminderApp:
 
 
 # ════════════════════════════════════════════════════════════════════
-#  CONFIGURATION — edit these to customize
+#  CONFIGURATION — defaults. The app reads config.json next to the
+#  script/exe (created from these defaults on first run). Edit THAT file
+#  to customize, then tray → Restart (reload config).
 # ════════════════════════════════════════════════════════════════════
-CONFIG = {
+DEFAULT_CONFIG = {
     # Minutes between reminders.
     "INTERVAL_MINUTES": 15,
 
@@ -608,6 +644,28 @@ CONFIG = {
     # Regenerate or restyle with generate_splash_gif.py.
     "SPLASH_GIF": "splash.gif",
 }
+
+
+def load_config() -> dict:
+    """Merge config.json (next to the script/exe) over the defaults.
+    First run: write the defaults out so there is a file to edit.
+    A broken JSON file is left untouched and the defaults are used."""
+    cfg = dict(DEFAULT_CONFIG)
+    try:
+        if os.path.exists(CONFIG_FILE):
+            with open(CONFIG_FILE, encoding="utf-8") as f:
+                user = json.load(f)
+            if isinstance(user, dict):
+                # Only known keys, so a typo never silently does nothing
+                # while also never crashing the app.
+                cfg.update({k: v for k, v in user.items()
+                            if k in DEFAULT_CONFIG})
+        else:
+            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+                json.dump(cfg, f, indent=2, ensure_ascii=False)
+    except (OSError, ValueError):
+        pass                                 # unreadable/broken -> defaults
+    return cfg
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -684,4 +742,4 @@ if __name__ == "__main__":
     _lock = acquire_single_instance_lock()
     if _lock is None:
         sys.exit(0)                 # already running: exit silently
-    sys.exit(WaterReminderApp(CONFIG).run())
+    sys.exit(WaterReminderApp(load_config()).run())
