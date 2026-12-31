@@ -12,10 +12,9 @@ Nothing yet.
 
 ### Added
 - **Runtime volume control**: new `VOLUME` setting (0–100, 0 mutes) in
-  `config.json`, applied at playback via Qt's audio engine instead of
-  being baked into the WAV files. Sounds are preloaded at startup so the
-  first play is never swallowed; winsound remains as a fixed-volume
-  fallback if Qt's audio module is unavailable.
+  `config.json`, applied at playback through the classic Windows wave API
+  (winsound + waveOutSetVolume) — chosen over Qt's audio engine, which
+  reported playback but was inaudible on some device setups.
 - **Automated releases**: a GitHub Actions workflow builds `WaterPet.exe`
   on a Windows runner when a `v*` tag is pushed and publishes a GitHub
   release with the exe attached and `RELEASE_NOTES.md` as the description.

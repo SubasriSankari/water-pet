@@ -59,42 +59,14 @@ def _resolve_asset(path: str) -> str:
     return os.path.join(base, path)
 
 
-try:
-    from PyQt6.QtMultimedia import QSoundEffect
-    from PyQt6.QtCore import QUrl
-    _HAVE_QT_AUDIO = True
-except ImportError:                          # stripped-down install
-    _HAVE_QT_AUDIO = False
-
-# Loaded QSoundEffect per WAV path. Cached so effects stay referenced
-# (a GC'd effect goes silent) and each file is decoded only once.
-_sound_cache: dict[str, "QSoundEffect"] = {}
-
-
-def _get_effect(full_path: str) -> "QSoundEffect | None":
-    eff = _sound_cache.get(full_path)
-    if eff is None and _HAVE_QT_AUDIO:
-        eff = QSoundEffect()
-        eff.setSource(QUrl.fromLocalFile(full_path))
-        _sound_cache[full_path] = eff
-    return eff
-
-
-def preload_sounds(cfg: dict):
-    """Decode the configured WAVs once at startup, so the first real play
-    isn't swallowed while QSoundEffect is still loading the file."""
-    for key in ("SPAWN_SOUND", "CLICK_SOUND"):
-        full = _resolve_asset(cfg.get(key, ""))
-        if full and os.path.exists(full):
-            _get_effect(full)
-
-
 def _play_sound(path: str, volume_pct: int = 60):
-    """Fire-and-forget WAV playback at the configured volume (0–100).
+    """Fire-and-forget WAV playback at the configured volume (0–100),
+    via the classic Windows wave API (winsound) — the one playback path
+    that is reliably audible on every device setup. Volume is applied
+    with waveOutSetVolume, which scales this process's wave output.
     Never blocks, never raises: sound is a garnish, not something that
-    may break a reminder. Falls back to winsound (fixed volume) if Qt's
-    audio module is unavailable."""
-    if not path:
+    may break a reminder."""
+    if sys.platform != "win32" or not path:
         return
     full = _resolve_asset(path)
     if not os.path.exists(full):
@@ -103,14 +75,12 @@ def _play_sound(path: str, volume_pct: int = 60):
         vol = max(0, min(100, int(volume_pct)))
         if vol == 0:
             return                           # muted
-        eff = _get_effect(full)
-        if eff is not None:
-            eff.setVolume(vol / 100.0)
-            eff.play()
-        elif sys.platform == "win32":
-            winsound.PlaySound(full, winsound.SND_FILENAME | winsound.SND_ASYNC
-                               | winsound.SND_NODEFAULT)
-    except (RuntimeError, ValueError, TypeError):
+        import ctypes
+        level = int(0xFFFF * vol / 100)
+        ctypes.windll.winmm.waveOutSetVolume(0, level | (level << 16))
+        winsound.PlaySound(full, winsound.SND_FILENAME | winsound.SND_ASYNC
+                           | winsound.SND_NODEFAULT)
+    except (RuntimeError, ValueError, TypeError, OSError):
         pass
 
 
@@ -440,7 +410,6 @@ class WaterReminderApp:
         self.app = QApplication(sys.argv)
         # Keep the event loop alive even when no pet window exists.
         self.app.setQuitOnLastWindowClosed(False)
-        preload_sounds(self._cfg)            # decode WAVs before first play
 
         # ── Reminder scheduling: WALL-CLOCK based. A due time is stored as
         #    a datetime and a light heartbeat timer checks it. Unlike a
