@@ -565,6 +565,9 @@ class WaterReminderApp:
         return self._next_due
 
     def _refresh_info(self):
+        # Give the menu focus on open: without this, Windows sometimes
+        # leaves a focusless tray menu on screen after an outside click.
+        self._menu.activateWindow()
         fmt = "%H:%M"
         last = self._last_reminder.strftime(fmt) if self._last_reminder else "—"
         nxt = self._next_reminder()
