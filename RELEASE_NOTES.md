@@ -1,28 +1,26 @@
-# Water Pet v1.1.0 — Release Notes
+# Water Pet v1.2.0 — Release Notes
 
 *2026-12-31*
 
-Quality-of-life release: configuration without code editing, and state
-that survives restarts.
+Volume control and hands-free releases.
 
 ## What's new
 
-- **`config.json`** — all settings (interval, character GIF, scale, speed,
-  direction, monitors, bubble text, sounds, splash) now live in a JSON
-  file created next to the script or exe on first run. Edit it, hit
-  tray → Restart (reload config), done. Typos are ignored safely and a
-  broken file falls back to defaults. Exe users can finally customize
-  without rebuilding.
-- **Persistent pause and countdown** — pausing survives a restart or
-  reboot, the Pause/Resume menu label restores correctly, and the running
-  countdown is remembered. A reminder that came due while the app was off
-  fires about 60 seconds after the next start instead of being forgotten.
+- **Volume control** — new `VOLUME` setting in `config.json` (0–100,
+  0 mutes). Loudness is now applied at playback through Qt's audio engine,
+  so changing it is an edit-and-restart away; no more regenerating WAV
+  files. Sounds are preloaded at startup, and a fixed-volume fallback
+  keeps audio working even without Qt's audio module.
+- **Automated releases** — pushing a `v*` tag now builds `WaterPet.exe` on
+  a Windows CI runner and publishes a GitHub release with the exe attached
+  automatically. Grab the exe from this release's assets below.
+- **Config migration** — upgrading adds any new settings to your existing
+  `config.json` with their defaults, keeping your values untouched.
 
-## Upgrading from v1.0.0
+## Upgrading from v1.1.0
 
-Replace `water_pet.pyw` (or rebuild the exe). On first run a `config.json`
-appears next to it — move any customizations you had made in the old
-`CONFIG` dict into that file. Everything else is unchanged.
+Replace `water_pet.pyw` (or download the attached exe). On next start your
+`config.json` gains the `VOLUME` key automatically.
 
 ## Known limitations
 

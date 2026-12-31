@@ -8,6 +8,20 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 Nothing yet.
 
+## [1.2.0] — 2026-12-31
+
+### Added
+- **Runtime volume control**: new `VOLUME` setting (0–100, 0 mutes) in
+  `config.json`, applied at playback via Qt's audio engine instead of
+  being baked into the WAV files. Sounds are preloaded at startup so the
+  first play is never swallowed; winsound remains as a fixed-volume
+  fallback if Qt's audio module is unavailable.
+- **Automated releases**: a GitHub Actions workflow builds `WaterPet.exe`
+  on a Windows runner when a `v*` tag is pushed and publishes a GitHub
+  release with the exe attached and `RELEASE_NOTES.md` as the description.
+- `config.json` upgrade migration: settings added by newer versions are
+  written back into an older config file, preserving user values.
+
 ## [1.1.0] — 2026-12-31
 
 ### Added
@@ -75,6 +89,7 @@ First public release.
 - Explicit empty `GIF_PATH` (text-badge mode) wrongly overridden by the
   bundled-GIF fallback.
 
-[Unreleased]: https://github.com/SubasriSankari/water-pet/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/SubasriSankari/water-pet/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/SubasriSankari/water-pet/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/SubasriSankari/water-pet/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/SubasriSankari/water-pet/releases/tag/v1.0.0

@@ -94,6 +94,7 @@ defaults themselves live in `DEFAULT_CONFIG` inside `water_pet.pyw`.
 | `DIRECTION` | `right` | `right` = left→right, `left` = right→left. Match the side your GIF faces |
 | `ALL_SCREENS` | `True` | Walk the full span of every monitor, or primary only |
 | `MESSAGE` | `💧 Drink water!` | Speech-bubble text above the pet; `""` hides the bubble |
+| `VOLUME` | `60` | Sound volume, 0–100. 0 mutes |
 | `SPAWN_SOUND` | `sounds/drop.wav` | WAV played when the pet appears; `""` disables |
 | `CLICK_SOUND` | `sounds/splash.wav` | WAV played on click-dismiss; `""` disables |
 | `SPLASH_GIF` | `splash.gif` | One-shot splash animation at the click spot; `""` disables |
@@ -129,8 +130,8 @@ py generate_splash_gif.py
 py generate_sounds.py
 ```
 
-Rerun a generator, then tray → Restart. Louder/quieter sounds = change
-`VOL` and regenerate (volume is baked into the WAV).
+Rerun a generator, then tray → Restart. For loudness, just set `VOLUME`
+in config.json — no regeneration needed.
 
 ## Controller script (service-style management)
 
@@ -161,6 +162,18 @@ py -m PyInstaller --onefile --windowed --name WaterPet ^
 `dist/WaterPet.exe` (~35 MB) runs on any Windows machine with no Python.
 The tray autostart toggle registers the exe itself. **Note:** a distributed
 exe bundles PyQt6, which is GPLv3 — see [NOTICE](NOTICE.md).
+
+### Automated releases (CI)
+
+Pushing a tag like `v1.2.0` triggers the
+[release workflow](.github/workflows/release.yml): it builds
+`WaterPet.exe` on a Windows runner and publishes a GitHub release with the
+exe attached and `RELEASE_NOTES.md` as the description.
+
+```bash
+git tag v1.2.0
+git push origin main --tags
+```
 
 ## Troubleshooting
 

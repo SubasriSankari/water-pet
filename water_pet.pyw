@@ -22,7 +22,7 @@ if sys.platform == "win32":
     import winreg
     import winsound
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 # Status/state file: shows last/next times to the controller script AND
 # persists pause state + the running countdown across restarts and reboots.
@@ -56,18 +56,58 @@ def _resolve_asset(path: str) -> str:
     return os.path.join(base, path)
 
 
-def _play_sound(path: str):
-    """Fire-and-forget WAV playback (Windows). Never blocks, never raises:
-    sound is a garnish, not something that may break a reminder."""
-    if sys.platform != "win32" or not path:
+try:
+    from PyQt6.QtMultimedia import QSoundEffect
+    from PyQt6.QtCore import QUrl
+    _HAVE_QT_AUDIO = True
+except ImportError:                          # stripped-down install
+    _HAVE_QT_AUDIO = False
+
+# Loaded QSoundEffect per WAV path. Cached so effects stay referenced
+# (a GC'd effect goes silent) and each file is decoded only once.
+_sound_cache: dict[str, "QSoundEffect"] = {}
+
+
+def _get_effect(full_path: str) -> "QSoundEffect | None":
+    eff = _sound_cache.get(full_path)
+    if eff is None and _HAVE_QT_AUDIO:
+        eff = QSoundEffect()
+        eff.setSource(QUrl.fromLocalFile(full_path))
+        _sound_cache[full_path] = eff
+    return eff
+
+
+def preload_sounds(cfg: dict):
+    """Decode the configured WAVs once at startup, so the first real play
+    isn't swallowed while QSoundEffect is still loading the file."""
+    for key in ("SPAWN_SOUND", "CLICK_SOUND"):
+        full = _resolve_asset(cfg.get(key, ""))
+        if full and os.path.exists(full):
+            _get_effect(full)
+
+
+def _play_sound(path: str, volume_pct: int = 60):
+    """Fire-and-forget WAV playback at the configured volume (0–100).
+    Never blocks, never raises: sound is a garnish, not something that
+    may break a reminder. Falls back to winsound (fixed volume) if Qt's
+    audio module is unavailable."""
+    if not path:
         return
     full = _resolve_asset(path)
     if not os.path.exists(full):
         return
     try:
-        winsound.PlaySound(full, winsound.SND_FILENAME | winsound.SND_ASYNC
-                           | winsound.SND_NODEFAULT)
-    except RuntimeError:
+        vol = max(0, min(100, int(volume_pct)))
+        if vol == 0:
+            return                           # muted
+        eff = _get_effect(full)
+        if eff is not None:
+            eff.setVolume(vol / 100.0)
+            eff.play()
+        elif sys.platform == "win32":
+            winsound.PlaySound(full, winsound.SND_FILENAME | winsound.SND_ASYNC
+                               | winsound.SND_NODEFAULT)
+    except (RuntimeError, ValueError, TypeError):
         pass
 
 
@@ -310,7 +350,8 @@ class PetWindow(QWidget):
         self._walk_timer.start(1000 // fps)  # 20 ms ≈ 50 FPS
 
         self.show()
-        _play_sound(self._cfg.get("SPAWN_SOUND", ""))   # soft 'bloop'
+        _play_sound(self._cfg.get("SPAWN_SOUND", ""),   # soft 'bloop'
+                    self._cfg.get("VOLUME", 60))
 
     def _y_for_x(self) -> int:
         """Feet-on-the-ground y for the current x: the bottom edge of the
@@ -350,7 +391,8 @@ class PetWindow(QWidget):
 
     # ── Click anywhere on the pet dismisses it early ──
     def mousePressEvent(self, event):
-        _play_sound(self._cfg.get("CLICK_SOUND", ""))
+        _play_sound(self._cfg.get("CLICK_SOUND", ""),
+                    self._cfg.get("VOLUME", 60))
         # One-shot splash where the pet stood (only on click, not walk-off).
         splash = _resolve_asset(self._cfg.get("SPLASH_GIF", ""))
         if splash and os.path.exists(splash):
@@ -384,6 +426,7 @@ class WaterReminderApp:
         self.app = QApplication(sys.argv)
         # Keep the event loop alive even when no pet window exists.
         self.app.setQuitOnLastWindowClosed(False)
+        preload_sounds(self._cfg)            # decode WAVs before first play
 
         # ── Reminder scheduling: WALL-CLOCK based. A due time is stored as
         #    a datetime and a light heartbeat timer checks it. Unlike a
@@ -636,6 +679,8 @@ DEFAULT_CONFIG = {
     "MESSAGE": "💧 Drink water!",
 
     # ── Sounds & effects (set any to "" to disable) ──────────────────
+    # Playback volume, 0–100. 0 mutes both sounds.
+    "VOLUME": 60,
     # WAV played when the pet appears. Regenerate with generate_sounds.py.
     "SPAWN_SOUND": "sounds/drop.wav",
     # WAV played when the pet is clicked away.
@@ -660,6 +705,12 @@ def load_config() -> dict:
                 # while also never crashing the app.
                 cfg.update({k: v for k, v in user.items()
                             if k in DEFAULT_CONFIG})
+                # An older config.json may predate newly added settings:
+                # write the merged result back so every key is visible
+                # and editable. User values are preserved as-is.
+                if set(DEFAULT_CONFIG) - set(user):
+                    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+                        json.dump(cfg, f, indent=2, ensure_ascii=False)
         else:
             with open(CONFIG_FILE, "w", encoding="utf-8") as f:
                 json.dump(cfg, f, indent=2, ensure_ascii=False)

@@ -1,0 +1,48 @@
+name: Build and release
+
+# Pushing a tag like v1.2.0 builds WaterPet.exe and publishes a GitHub
+# release with the exe attached and RELEASE_NOTES.md as the description.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write   # needed to create the release
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out tag
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip PyQt6 pyinstaller
+
+      - name: Build WaterPet.exe
+        run: >
+          python -m PyInstaller --onefile --windowed --name WaterPet
+          --add-data "pirate_walker.gif;."
+          --add-data "splash.gif;."
+          --add-data "sounds/drop.wav;sounds"
+          --add-data "sounds/splash.wav;sounds"
+          water_pet.pyw
+
+      - name: Smoke-check the artifact exists
+        run: |
+          if (-not (Test-Path "dist/WaterPet.exe")) { exit 1 }
+          Get-Item dist/WaterPet.exe | Select-Object Name, Length
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Water Pet ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          files: dist/WaterPet.exe
