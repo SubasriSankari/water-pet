@@ -7,10 +7,9 @@ Volume control and hands-free releases.
 ## What's new
 
 - **Volume control** — new `VOLUME` setting in `config.json` (0–100,
-  0 mutes). Loudness is now applied at playback through Qt's audio engine,
-  so changing it is an edit-and-restart away; no more regenerating WAV
-  files. Sounds are preloaded at startup, and a fixed-volume fallback
-  keeps audio working even without Qt's audio module.
+  0 mutes). Loudness is applied at playback via the Windows wave API
+  (`waveOutSetVolume` + `winsound`), so changing it is an
+  edit-and-restart away; no more regenerating WAV files.
 - **Automated releases** — pushing a `v*` tag now builds `WaterPet.exe` on
   a Windows CI runner and publishes a GitHub release with the exe attached
   automatically. Grab the exe from this release's assets below.
@@ -28,7 +27,7 @@ Replace `water_pet.pyw` (or download the attached exe). On next start your
 
 - Windows only.
 - A pet that spawns while the screen is locked walks invisibly.
-- Reminders land within ~30 s of the exact interval.
+- Reminders land within ~10 s of the exact interval.
 - Brief stutter possible when crossing monitors with different DPI scaling.
 
 ## Licensing in brief
