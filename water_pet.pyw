@@ -37,7 +37,10 @@ def _app_dir() -> str:
     return os.path.dirname(os.path.abspath(__file__))
 
 
-CONFIG_FILE = os.path.join(_app_dir(), "config.json")
+# WATER_PET_CONFIG overrides the config path (used by tests so they can
+# never touch the user's real settings file).
+CONFIG_FILE = os.environ.get("WATER_PET_CONFIG") \
+    or os.path.join(_app_dir(), "config.json")
 
 # Name of the autostart entry in the Windows registry (current user only).
 STARTUP_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
