@@ -391,8 +391,9 @@ class PetWindow(QWidget):
                 and self._x >= self._span[0]
                 and self._x + self.width() <= self._span[1]):
             self._announced = True
-            _play_sound(self._cfg.get("SPAWN_SOUND", ""),
-                        self._cfg.get("VOLUME", 60))
+            if not self._cfg.get("MUTED", False):
+                _play_sound(self._cfg.get("SPAWN_SOUND", ""),
+                            self._cfg.get("VOLUME", 60))
         # Despawn once fully off-screen (past end threshold in either direction).
         if (self._dx > 0 and self._x > self._end_x) or \
            (self._dx < 0 and self._x < self._end_x):
@@ -400,8 +401,9 @@ class PetWindow(QWidget):
 
     # ── Click anywhere on the pet dismisses it early ──
     def mousePressEvent(self, event):
-        _play_sound(self._cfg.get("CLICK_SOUND", ""),
-                    self._cfg.get("VOLUME", 60))
+        if not self._cfg.get("MUTED", False):
+            _play_sound(self._cfg.get("CLICK_SOUND", ""),
+                        self._cfg.get("VOLUME", 60))
         # One-shot splash where the pet stood (only on click, not walk-off).
         splash = _resolve_asset(self._cfg.get("SPLASH_GIF", ""))
         if splash and os.path.exists(splash):
@@ -470,6 +472,13 @@ class WaterReminderApp:
             "▶️ Resume" if self._paused else "⏸️ Pause", self._menu)
         self._act_pause.triggered.connect(self._toggle_pause)
 
+        # Mute toggle: applies instantly to future sounds, persisted in
+        # config.json so it survives restarts.
+        self._act_mute = QAction("🔇 Mute sounds", self._menu)
+        self._act_mute.setCheckable(True)
+        self._act_mute.setChecked(bool(self._cfg.get("MUTED", False)))
+        self._act_mute.triggered.connect(self._toggle_mute)
+
         # Checkable autostart toggle, reflects the real registry state.
         self._act_startup = QAction("🚀 Start with Windows", self._menu)
         self._act_startup.setCheckable(True)
@@ -486,6 +495,7 @@ class WaterReminderApp:
         self._menu.addSeparator()
         self._menu.addAction(act_now)
         self._menu.addAction(self._act_pause)
+        self._menu.addAction(self._act_mute)
         self._menu.addSeparator()
         self._menu.addAction(self._act_startup)
         self._menu.addSeparator()
@@ -607,6 +617,11 @@ class WaterReminderApp:
             # Write failed: revert the checkbox to the true state.
             self._act_startup.setChecked(is_startup_enabled())
 
+    # ── Mute toggle ──
+    def _toggle_mute(self, checked: bool):
+        self._cfg["MUTED"] = bool(checked)   # same dict the pet reads: live
+        save_config(self._cfg)               # survives restarts
+
     # ── Pause / resume ──
     def _toggle_pause(self):
         self._paused = not self._paused
@@ -695,6 +710,8 @@ DEFAULT_CONFIG = {
     # ── Sounds & effects (set any to "" to disable) ──────────────────
     # Playback volume, 0–100. 0 mutes both sounds.
     "VOLUME": 60,
+    # Mute all sounds (also toggled live from the tray menu).
+    "MUTED": False,
     # WAV played when the pet appears. Regenerate with generate_sounds.py.
     "SPAWN_SOUND": "sounds/drop.wav",
     # WAV played when the pet is clicked away.
@@ -703,6 +720,16 @@ DEFAULT_CONFIG = {
     # Regenerate or restyle with generate_splash_gif.py.
     "SPLASH_GIF": "splash.gif",
 }
+
+
+def save_config(cfg: dict):
+    """Persist the known settings back to config.json (best-effort)."""
+    try:
+        with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+            json.dump({k: cfg.get(k, v) for k, v in DEFAULT_CONFIG.items()},
+                      f, indent=2, ensure_ascii=False)
+    except OSError:
+        pass
 
 
 def load_config() -> dict:

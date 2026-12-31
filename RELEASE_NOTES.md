@@ -14,6 +14,8 @@ Volume control and hands-free releases.
 - **Automated releases** — pushing a `v*` tag now builds `WaterPet.exe` on
   a Windows CI runner and publishes a GitHub release with the exe attached
   automatically. Grab the exe from this release's assets below.
+- **Mute toggle** — 🔇 in the tray menu silences both sounds instantly,
+  without losing your volume setting, and persists across restarts.
 - **Config migration** — upgrading adds any new settings to your existing
   `config.json` with their defaults, keeping your values untouched.
 

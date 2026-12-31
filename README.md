@@ -44,6 +44,7 @@ code; no image files are required to run).
 | Last / Next times | Info line, refreshed when the menu opens |
 | 💧 Remind Now | Spawns the pet immediately |
 | ⏸️ Pause / ▶️ Resume | Stops/starts reminders |
+| 🔇 Mute sounds | Toggles all sounds, instantly; persisted across restarts |
 | 🚀 Start with Windows | Toggle autostart at login (per-user registry, no admin) |
 | 🔄 Restart (reload config) | Relaunches so CONFIG edits take effect |
 | ❌ Exit App | Quits cleanly |
@@ -95,6 +96,7 @@ defaults themselves live in `DEFAULT_CONFIG` inside `water_pet.pyw`.
 | `ALL_SCREENS` | `True` | Walk the full span of every monitor, or primary only |
 | `MESSAGE` | `💧 Drink water!` | Speech-bubble text above the pet; `""` hides the bubble |
 | `VOLUME` | `60` | Sound volume, 0–100. 0 mutes |
+| `MUTED` | `false` | Mute all sounds. Also a tray-menu toggle |
 | `SPAWN_SOUND` | `sounds/drop.wav` | WAV played when the pet appears; `""` disables |
 | `CLICK_SOUND` | `sounds/splash.wav` | WAV played on click-dismiss; `""` disables |
 | `SPLASH_GIF` | `splash.gif` | One-shot splash animation at the click spot; `""` disables |

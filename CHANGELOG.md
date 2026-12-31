@@ -21,6 +21,8 @@ Nothing yet.
   release with the exe attached and `RELEASE_NOTES.md` as the description.
 - `config.json` upgrade migration: settings added by newer versions are
   written back into an older config file, preserving user values.
+- **Mute toggle** in the tray menu: silences both sounds instantly without
+  touching the volume setting, persisted in `config.json` (`MUTED`).
 
 ### Fixed
 - Spawn sound now plays when the pet becomes fully visible instead of at
