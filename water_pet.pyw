@@ -22,7 +22,7 @@ if sys.platform == "win32":
     import winreg
     import winsound
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 
 # Status/state file: shows last/next times to the controller script AND
 # persists pause state + the running countdown across restarts and reboots.
@@ -48,7 +48,7 @@ STARTUP_VALUE_NAME = "WaterPetReminder"
 from PyQt6.QtCore import Qt, QTimer, QSize, QPoint, QLockFile, QDir
 from PyQt6.QtGui import QAction, QIcon, QMovie, QPainter, QPixmap, QColor, QBrush, QPen, QFont
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QDialog, QFileDialog,
-                             QHBoxLayout, QLabel, QMenu, QMessageBox,
+                             QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox,
                              QPushButton, QSpinBox, QSystemTrayIcon,
                              QVBoxLayout, QWidget)
 
@@ -412,53 +412,190 @@ class WelcomeDialog(QDialog):
     Explains where the app lives and lets the user pick the essentials.
     Everything can be changed later in config.json + tray Restart."""
 
+    _QSS = """
+        QDialog { background: #eef7fe; }
+        QLabel { color: #16324a; font-size: 10.5pt; background: transparent; }
+        QLabel#title { font-size: 17pt; font-weight: 700; color: #0c2d49; }
+        QLabel#subtitle { color: #44708f; font-size: 10.5pt; }
+        QLabel#charname { color: #44708f; font-size: 9.5pt; }
+        QLabel#hint { color: #6288a1; font-size: 9pt; }
+        QFrame#card { background: #ffffff; border: 1px solid #d3e7f5;
+                      border-radius: 12px; }
+        QSpinBox { background: transparent; color: #0c2d49; border: none;
+                   font-size: 11.5pt; font-weight: 600; min-width: 74px; }
+        QPushButton#step { background: #ffffff; color: #1878bd;
+                           border: 1px solid #8fc3e6; border-radius: 15px;
+                           min-width: 30px; max-width: 30px;
+                           min-height: 30px; max-height: 30px;
+                           font-size: 13pt; font-weight: 700; padding: 0; }
+        QPushButton#step:hover { background: #e8f4fd; }
+        QPushButton#step:pressed { background: #d2eafc; }
+        QCheckBox::indicator { width: 20px; height: 20px;
+                               border: 2px solid #7fb8de; border-radius: 6px;
+                               background: #ffffff; }
+        QCheckBox::indicator:hover { border-color: #1b8ae0;
+                                     background: #f0f8ff; }
+        QCheckBox::indicator:checked { background: #1b8ae0;
+                                       border-color: #1b8ae0; }
+        QPushButton#pick { background: #ffffff; color: #1878bd;
+                           border: 1px solid #8fc3e6; border-radius: 6px;
+                           padding: 6px 14px; font-size: 10pt; }
+        QPushButton#pick:hover { background: #e8f4fd; }
+        QCheckBox { color: #16324a; font-size: 10.5pt; spacing: 8px;
+                    background: transparent; }
+        QPushButton#go { background: #1b8ae0; color: #ffffff; border: none;
+                         border-radius: 9px; padding: 12px;
+                         font-size: 11.5pt; font-weight: 600; }
+        QPushButton#go:hover { background: #1778c6; }
+        QPushButton#go:pressed { background: #1469b0; }
+    """
+
+    @staticmethod
+    def _checkmark_png() -> str:
+        """QSS cannot draw a check glyph, only show an image file — so draw
+        a white checkmark once into the temp dir and reference it."""
+        path = os.path.join(tempfile.gettempdir(), "water_pet_check.png")
+        pm = QPixmap(20, 20)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pen = QPen(QColor(255, 255, 255), 3)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        p.setPen(pen)
+        p.drawLine(5, 10, 9, 14)
+        p.drawLine(9, 14, 15, 6)
+        p.end()
+        pm.save(path, "PNG")
+        return path
+
     def __init__(self, cfg: dict, icon: QIcon):
         super().__init__()
         self._cfg = cfg
         self._gif_path: str | None = None    # None = keep default walker
-        self.setWindowTitle("Water Pet — first-run setup")
+        self._movie: QMovie | None = None
+        self.setWindowTitle("Welcome to Water Pet")
         self.setWindowIcon(icon)
-        self.setWindowFlags(self.windowFlags()
-                            & ~Qt.WindowType.WindowContextHelpButtonHint)
+        self.setFixedWidth(430)
+        qss = self._QSS
+        try:
+            check = self._checkmark_png().replace("\\", "/")
+            qss += ("QCheckBox::indicator:checked { image: url(%s); }"
+                    % check)
+        except OSError:
+            pass                      # solid blue box without the glyph
+        self.setStyleSheet(qss)
 
         lay = QVBoxLayout(self)
-        intro = QLabel(
-            "<b>💧 Welcome to Water Pet!</b><br><br>"
-            "Water Pet is a <b>portable app</b> — nothing is installed. It runs "
-            "from this folder and keeps its settings in <code>config.json</code> "
-            "right next to it.<br><br>"
-            "It lives in the <b>system tray</b>: look for the blue droplet near "
-            "the clock (it may hide under the <b>^</b> arrow — drag it onto the "
-            "taskbar to pin it). Right-click the droplet for all options.")
-        intro.setWordWrap(True)
-        lay.addWidget(intro)
+        lay.setContentsMargins(26, 24, 26, 22)
+        lay.setSpacing(14)
+
+        title = QLabel("💧 Welcome to Water Pet!")
+        title.setObjectName("title")
+        title.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        lay.addWidget(title)
+
+        subtitle = QLabel("A tiny desktop buddy that walks across your "
+                          "screen to remind you to drink water.")
+        subtitle.setObjectName("subtitle")
+        subtitle.setWordWrap(True)
+        subtitle.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        lay.addWidget(subtitle)
+
+        # ── Animated character preview ──
+        self._preview = QLabel()
+        self._preview.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self._preview.setMinimumHeight(118)
+        lay.addWidget(self._preview)
+        self._char_name = QLabel("Built-in walker — or pick any "
+                                 "transparent GIF below")
+        self._char_name.setObjectName("charname")
+        self._char_name.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        lay.addWidget(self._char_name)
+
+        # ── Settings card ──
+        card = QFrame()
+        card.setObjectName("card")
+        card_lay = QVBoxLayout(card)
+        card_lay.setContentsMargins(18, 14, 18, 14)
+        card_lay.setSpacing(12)
 
         row1 = QHBoxLayout()
-        row1.addWidget(QLabel("Remind me every"))
+        row1.addWidget(QLabel("⏰  Remind me every"))
+        row1.addStretch()
+        # Big, obvious −/+ steppers instead of the tiny native spinbox
+        # arrows (which also render mis-themed on dark Windows).
+        btn_less = QPushButton("−")
+        btn_less.setObjectName("step")
+        btn_less.setCursor(Qt.CursorShape.PointingHandCursor)
         self._spin = QSpinBox()
-        self._spin.setRange(1, 240)
+        self._spin.setRange(5, 240)
+        self._spin.setSingleStep(5)
         self._spin.setValue(int(cfg.get("INTERVAL_MINUTES", 15)))
         self._spin.setSuffix(" min")
+        self._spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        self._spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        btn_more = QPushButton("+")
+        btn_more.setObjectName("step")
+        btn_more.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_less.clicked.connect(self._spin.stepDown)
+        btn_more.clicked.connect(self._spin.stepUp)
+        row1.addWidget(btn_less)
         row1.addWidget(self._spin)
-        row1.addStretch()
-        lay.addLayout(row1)
+        row1.addWidget(btn_more)
+        card_lay.addLayout(row1)
 
         row2 = QHBoxLayout()
-        self._gif_label = QLabel("Character: built-in walker")
-        row2.addWidget(self._gif_label)
+        row2.addWidget(QLabel("🚶  Character"))
+        row2.addStretch()
         btn_gif = QPushButton("Choose my own GIF…")
+        btn_gif.setObjectName("pick")
+        btn_gif.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_gif.clicked.connect(self._pick_gif)
         row2.addWidget(btn_gif)
-        row2.addStretch()
-        lay.addLayout(row2)
+        card_lay.addLayout(row2)
 
-        self._chk_startup = QCheckBox("Start Water Pet automatically with Windows")
-        lay.addWidget(self._chk_startup)
+        self._chk_startup = QCheckBox("Start automatically with Windows")
+        self._chk_startup.setChecked(True)
+        self._chk_startup.setCursor(Qt.CursorShape.PointingHandCursor)
+        card_lay.addWidget(self._chk_startup)
+        lay.addWidget(card)
 
-        btn_ok = QPushButton("Start Water Pet 💧")
+        btn_ok = QPushButton("Start Water Pet  💧")
+        btn_ok.setObjectName("go")
         btn_ok.setDefault(True)
+        btn_ok.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_ok.clicked.connect(self.accept)
         lay.addWidget(btn_ok)
+
+        hint = QLabel("Portable app — nothing is installed; settings live in "
+                      "config.json next to the app. It runs in the system "
+                      "tray: find the blue droplet near the clock (maybe "
+                      "under the ^ arrow) and right-click it for options.")
+        hint.setObjectName("hint")
+        hint.setWordWrap(True)
+        hint.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        lay.addWidget(hint)
+
+        self._show_preview(_resolve_asset(cfg.get("GIF_PATH", "")))
+
+    def _show_preview(self, path: str):
+        """Animate the current character in the dialog, scaled to fit."""
+        if not path or not os.path.exists(path):
+            path = _resolve_asset("pirate_walker.gif")
+        movie = QMovie(path)
+        if not movie.isValid():
+            return
+        movie.jumpToFrame(0)
+        native = movie.currentPixmap().size()
+        if native.height() > 0:
+            h = 110
+            movie.setScaledSize(QSize(round(native.width() * h
+                                            / native.height()), h))
+        if self._movie:
+            self._movie.stop()
+        self._movie = movie
+        self._preview.setMovie(movie)
+        movie.start()
 
     def _pick_gif(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -466,7 +603,8 @@ class WelcomeDialog(QDialog):
             "Animated GIF (*.gif)")
         if path:
             self._gif_path = path
-            self._gif_label.setText(f"Character: {os.path.basename(path)}")
+            self._char_name.setText(os.path.basename(path))
+            self._show_preview(path)
 
     def apply(self):
         """Write the choices into cfg + registry. Call after exec()."""

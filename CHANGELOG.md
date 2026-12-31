@@ -8,6 +8,22 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 Nothing yet.
 
+## [1.3.1] — 2026-12-31
+
+Welcome-dialog redesign, from first-user feedback.
+
+### Changed
+- The first-run welcome is now a designed card layout: centered title, a
+  **live animated preview of the chosen character** (updates instantly when
+  a GIF is picked), settings grouped in a white card on a water-blue
+  background, a large primary button, and the portable-app/tray explanation
+  condensed to a small footer.
+- The interval spinner's tiny native arrows (mis-themed on dark Windows)
+  are replaced by large round **− / +** buttons stepping 5 minutes (5–240).
+- "Start automatically with Windows" is now a clearly visible custom
+  checkbox — blue fill with a drawn white checkmark — and defaults to
+  **checked**.
+
 ## [1.3.0] — 2026-12-31
 
 First-run experience: double-clicking the exe on a fresh machine now
@@ -123,7 +139,8 @@ First public release.
 - Explicit empty `GIF_PATH` (text-badge mode) wrongly overridden by the
   bundled-GIF fallback.
 
-[Unreleased]: https://github.com/SubasriSankari/water-pet/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/SubasriSankari/water-pet/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/SubasriSankari/water-pet/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/SubasriSankari/water-pet/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/SubasriSankari/water-pet/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/SubasriSankari/water-pet/compare/v1.0.0...v1.1.0

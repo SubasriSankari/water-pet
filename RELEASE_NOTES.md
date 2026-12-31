@@ -1,37 +1,40 @@
-# Water Pet v1.3.0 — Release Notes
+# Water Pet v1.3.1 — Release Notes
 
 *2026-12-31*
 
-A friendly first run.
+A prettier first impression. Polish release on top of v1.3.0's first-run
+experience, shaped by real first-user feedback.
 
 ## What's new
 
-- **First-run welcome** — on a machine with no `config.json`, double-clicking
-  the app now opens a small setup dialog: reminder interval, your own
-  character GIF, and Start with Windows. Then a tray balloon shows you where
-  the icon lives (Windows hides new tray icons under the **^** arrow), and
-  the pet walks across once as a hello. No more "I double-clicked and
-  nothing happened".
-- **"Already running" alert** — a second launch now says so and points at
-  the tray icon, instead of exiting silently.
-- **Custom GIFs beside the exe now work** — dropping e.g. `my_pet.gif` next
-  to `WaterPet.exe` and naming it in `config.json` previously did nothing:
-  the exe only looked inside its own bundled assets. Fixed; the folder next
-  to the script/exe is checked first.
+- **Redesigned welcome dialog** — the first-run setup is now a proper card
+  layout: centered title, a **live animated preview of your character**
+  (pick a GIF and watch it swap in instantly), settings in a clean white
+  card on a water-blue background, and one large obvious start button.
+- **Friendlier interval control** — big round **− / +** buttons stepping
+  5 minutes (5–240) replace the tiny native spinbox arrows, which were
+  hard to hit and rendered oddly on dark Windows themes.
+- **A checkbox that looks like one** — "Start automatically with Windows"
+  now shows a clear custom checkbox (blue fill, white checkmark) and is
+  **on by default**.
+
+## From v1.3.0 (if you're coming from v1.2.0 or earlier)
+
+- First-run welcome dialog, tray balloon, and a hello walk — double-clicking
+  the exe on a fresh machine visibly does something.
+- A second launch shows an "already running" message instead of silence.
+- Custom GIFs dropped next to the exe now actually load.
 
 ## It's a portable app
 
-There is no installer. The exe runs from whatever folder it sits in,
-creates `config.json` there, and briefly unpacks itself to temp while
-running (hence a few seconds of silence on the very first double-click —
-the welcome dialog now fills that gap). To remove it: exit, untick Start
-with Windows if you enabled it, delete the folder.
+No installer. The exe runs from its folder, keeps `config.json` there, and
+briefly unpacks to temp while running. To remove: exit, untick Start with
+Windows, delete the folder.
 
-## Upgrading from v1.2.0
+## Upgrading
 
-Replace `water_pet.pyw` or download the attached exe. Your existing
-`config.json` is untouched (and skips the welcome dialog, which is for
-first runs only).
+Replace `water_pet.pyw` or download the attached exe. An existing
+`config.json` is kept and skips the welcome dialog (first runs only).
 
 ## Known limitations
 
