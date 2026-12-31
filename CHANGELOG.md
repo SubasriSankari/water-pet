@@ -8,6 +8,30 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 Nothing yet.
 
+## [1.3.0] — 2026-12-31
+
+First-run experience: double-clicking the exe on a fresh machine now
+visibly does something.
+
+### Added
+- **First-run welcome dialog** (shown when no `config.json` exists yet):
+  pick the reminder interval, choose your own character GIF, and opt into
+  Start with Windows — then a tray balloon points at the tray icon and the
+  pet walks across once as a hello.
+- **"Already running" alert**: launching a second instance now shows a
+  message pointing at the tray icon instead of exiting silently (the
+  first-run unpack delay made double double-clicks common).
+- README: new "First run & where things live" section explaining the
+  portable-app model (no installation; config next to the exe; transient
+  temp unpacking) and Windows tray-icon management.
+
+### Fixed
+- **Custom GIFs next to the exe now work**: relative asset paths resolve
+  next to the script/exe first, then inside the exe's bundled assets.
+  Previously a frozen exe only looked inside its bundle, so dropping e.g.
+  `luffy_walker.gif` beside `WaterPet.exe` was silently ignored and the
+  bundled walker appeared instead.
+
 ## [1.2.0] — 2026-12-31
 
 ### Added
@@ -99,7 +123,8 @@ First public release.
 - Explicit empty `GIF_PATH` (text-badge mode) wrongly overridden by the
   bundled-GIF fallback.
 
-[Unreleased]: https://github.com/SubasriSankari/water-pet/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/SubasriSankari/water-pet/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/SubasriSankari/water-pet/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/SubasriSankari/water-pet/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/SubasriSankari/water-pet/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/SubasriSankari/water-pet/releases/tag/v1.0.0

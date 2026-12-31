@@ -22,7 +22,7 @@ if sys.platform == "win32":
     import winreg
     import winsound
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 # Status/state file: shows last/next times to the controller script AND
 # persists pause state + the running countdown across restarts and reboots.
@@ -47,14 +47,21 @@ STARTUP_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 STARTUP_VALUE_NAME = "WaterPetReminder"
 from PyQt6.QtCore import Qt, QTimer, QSize, QPoint, QLockFile, QDir
 from PyQt6.QtGui import QAction, QIcon, QMovie, QPainter, QPixmap, QColor, QBrush, QPen, QFont
-from PyQt6.QtWidgets import QApplication, QLabel, QMenu, QSystemTrayIcon, QWidget
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QDialog, QFileDialog,
+                             QHBoxLayout, QLabel, QMenu, QMessageBox,
+                             QPushButton, QSpinBox, QSystemTrayIcon,
+                             QVBoxLayout, QWidget)
 
 
 def _resolve_asset(path: str) -> str:
-    """Resolve a relative asset path next to this script (or inside the
-    bundled data directory of a frozen PyInstaller exe)."""
+    """Resolve a relative asset path: first next to the script/exe (so a
+    user can drop e.g. their own GIF beside the downloaded exe), then
+    inside the bundled data directory of a frozen PyInstaller exe."""
     if not path or os.path.isabs(path):
         return path
+    beside = os.path.join(_app_dir(), path)
+    if os.path.exists(beside):
+        return beside
     base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(base, path)
 
@@ -400,8 +407,79 @@ class PetWindow(QWidget):
 # ════════════════════════════════════════════════════════════════════
 #  TRAY APPLICATION — timer + menu, sleeps between reminders
 # ════════════════════════════════════════════════════════════════════
+class WelcomeDialog(QDialog):
+    """First-run setup: shown once, when no config.json exists yet.
+    Explains where the app lives and lets the user pick the essentials.
+    Everything can be changed later in config.json + tray Restart."""
+
+    def __init__(self, cfg: dict, icon: QIcon):
+        super().__init__()
+        self._cfg = cfg
+        self._gif_path: str | None = None    # None = keep default walker
+        self.setWindowTitle("Water Pet — first-run setup")
+        self.setWindowIcon(icon)
+        self.setWindowFlags(self.windowFlags()
+                            & ~Qt.WindowType.WindowContextHelpButtonHint)
+
+        lay = QVBoxLayout(self)
+        intro = QLabel(
+            "<b>💧 Welcome to Water Pet!</b><br><br>"
+            "Water Pet is a <b>portable app</b> — nothing is installed. It runs "
+            "from this folder and keeps its settings in <code>config.json</code> "
+            "right next to it.<br><br>"
+            "It lives in the <b>system tray</b>: look for the blue droplet near "
+            "the clock (it may hide under the <b>^</b> arrow — drag it onto the "
+            "taskbar to pin it). Right-click the droplet for all options.")
+        intro.setWordWrap(True)
+        lay.addWidget(intro)
+
+        row1 = QHBoxLayout()
+        row1.addWidget(QLabel("Remind me every"))
+        self._spin = QSpinBox()
+        self._spin.setRange(1, 240)
+        self._spin.setValue(int(cfg.get("INTERVAL_MINUTES", 15)))
+        self._spin.setSuffix(" min")
+        row1.addWidget(self._spin)
+        row1.addStretch()
+        lay.addLayout(row1)
+
+        row2 = QHBoxLayout()
+        self._gif_label = QLabel("Character: built-in walker")
+        row2.addWidget(self._gif_label)
+        btn_gif = QPushButton("Choose my own GIF…")
+        btn_gif.clicked.connect(self._pick_gif)
+        row2.addWidget(btn_gif)
+        row2.addStretch()
+        lay.addLayout(row2)
+
+        self._chk_startup = QCheckBox("Start Water Pet automatically with Windows")
+        lay.addWidget(self._chk_startup)
+
+        btn_ok = QPushButton("Start Water Pet 💧")
+        btn_ok.setDefault(True)
+        btn_ok.clicked.connect(self.accept)
+        lay.addWidget(btn_ok)
+
+    def _pick_gif(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Choose a transparent animated GIF", "",
+            "Animated GIF (*.gif)")
+        if path:
+            self._gif_path = path
+            self._gif_label.setText(f"Character: {os.path.basename(path)}")
+
+    def apply(self):
+        """Write the choices into cfg + registry. Call after exec()."""
+        self._cfg["INTERVAL_MINUTES"] = self._spin.value()
+        if self._gif_path:
+            self._cfg["GIF_PATH"] = self._gif_path
+        save_config(self._cfg)
+        if self._chk_startup.isChecked():
+            set_startup_enabled(True)
+
+
 class WaterReminderApp:
-    def __init__(self, config: dict):
+    def __init__(self, config: dict, first_run: bool = False):
         self._cfg = config
         self._pet: PetWindow | None = None
         self._paused = False
@@ -410,6 +488,14 @@ class WaterReminderApp:
         self.app = QApplication(sys.argv)
         # Keep the event loop alive even when no pet window exists.
         self.app.setQuitOnLastWindowClosed(False)
+
+        # First launch on this machine (no config.json existed): quick setup
+        # dialog, so double-clicking the exe visibly DOES something and the
+        # user learns where the app lives. Cancelling just keeps defaults.
+        if first_run:
+            dlg = WelcomeDialog(self._cfg, self._make_water_drop_icon())
+            if dlg.exec():
+                dlg.apply()
 
         # ── Reminder scheduling: WALL-CLOCK based. A due time is stored as
         #    a datetime and a light heartbeat timer checks it. Unlike a
@@ -478,6 +564,17 @@ class WaterReminderApp:
         self._update_tooltip()
         self._tray.show()
         self._write_status()                 # publish initial next-reminder time
+
+        if first_run:
+            # Visible proof of life: a balloon pointing at the tray icon,
+            # and the pet walks across once as a hello.
+            self._tray.showMessage(
+                "Water Pet is running 💧",
+                f"Find me in the system tray (under the ^ hidden-icons arrow)."
+                f" Next reminder in {self._cfg['INTERVAL_MINUTES']} min —"
+                f" right-click my droplet icon for options.",
+                QSystemTrayIcon.MessageIcon.Information, 10000)
+            QTimer.singleShot(1500, self.spawn_pet)
 
     # ── Programmatic tray icon: blue water drop, no image file needed ──
     @staticmethod
@@ -805,8 +902,28 @@ def acquire_single_instance_lock() -> QLockFile | None:
     return lock
 
 
+def _warn_already_running():
+    """A second launch used to exit silently, which looks like the app is
+    broken (especially right after download, when the first-run unpack
+    delay invites a second double-click). Tell the user instead."""
+    app = QApplication(sys.argv)
+    box = QMessageBox()
+    box.setWindowTitle("Water Pet")
+    box.setWindowIcon(WaterReminderApp._make_water_drop_icon())
+    box.setIcon(QMessageBox.Icon.Information)
+    box.setText("Water Pet is <b>already running</b>.")
+    box.setInformativeText(
+        "Look for the blue droplet 💧 in the system tray, next to the clock "
+        "(it may hide under the <b>^</b> arrow). Right-click it for options.")
+    box.exec()
+
+
 if __name__ == "__main__":
     _lock = acquire_single_instance_lock()
     if _lock is None:
-        sys.exit(0)                 # already running: exit silently
-    sys.exit(WaterReminderApp(load_config()).run())
+        _warn_already_running()     # already running: say so, then leave
+        sys.exit(0)
+    # First run on this machine = no config.json yet (load_config creates it,
+    # so check BEFORE loading). Triggers the welcome dialog + hello walk.
+    _first_run = not os.path.exists(CONFIG_FILE)
+    sys.exit(WaterReminderApp(load_config(), first_run=_first_run).run())

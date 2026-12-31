@@ -1,27 +1,37 @@
-# Water Pet v1.2.0 — Release Notes
+# Water Pet v1.3.0 — Release Notes
 
 *2026-12-31*
 
-Volume control and hands-free releases.
+A friendly first run.
 
 ## What's new
 
-- **Volume control** — new `VOLUME` setting in `config.json` (0–100,
-  0 mutes). Loudness is applied at playback via the Windows wave API
-  (`waveOutSetVolume` + `winsound`), so changing it is an
-  edit-and-restart away; no more regenerating WAV files.
-- **Automated releases** — pushing a `v*` tag now builds `WaterPet.exe` on
-  a Windows CI runner and publishes a GitHub release with the exe attached
-  automatically. Grab the exe from this release's assets below.
-- **Mute toggle** — 🔇 in the tray menu silences both sounds instantly,
-  without losing your volume setting, and persists across restarts.
-- **Config migration** — upgrading adds any new settings to your existing
-  `config.json` with their defaults, keeping your values untouched.
+- **First-run welcome** — on a machine with no `config.json`, double-clicking
+  the app now opens a small setup dialog: reminder interval, your own
+  character GIF, and Start with Windows. Then a tray balloon shows you where
+  the icon lives (Windows hides new tray icons under the **^** arrow), and
+  the pet walks across once as a hello. No more "I double-clicked and
+  nothing happened".
+- **"Already running" alert** — a second launch now says so and points at
+  the tray icon, instead of exiting silently.
+- **Custom GIFs beside the exe now work** — dropping e.g. `my_pet.gif` next
+  to `WaterPet.exe` and naming it in `config.json` previously did nothing:
+  the exe only looked inside its own bundled assets. Fixed; the folder next
+  to the script/exe is checked first.
 
-## Upgrading from v1.1.0
+## It's a portable app
 
-Replace `water_pet.pyw` (or download the attached exe). On next start your
-`config.json` gains the `VOLUME` key automatically.
+There is no installer. The exe runs from whatever folder it sits in,
+creates `config.json` there, and briefly unpacks itself to temp while
+running (hence a few seconds of silence on the very first double-click —
+the welcome dialog now fills that gap). To remove it: exit, untick Start
+with Windows if you enabled it, delete the folder.
+
+## Upgrading from v1.2.0
+
+Replace `water_pet.pyw` or download the attached exe. Your existing
+`config.json` is untouched (and skips the welcome dialog, which is for
+first runs only).
 
 ## Known limitations
 

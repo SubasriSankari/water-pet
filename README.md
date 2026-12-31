@@ -14,12 +14,15 @@ Built with PyQt6. Near-zero CPU and ~40 MB RAM while idle.
 - 🖥️ Walks across **all monitors**, stepping to each screen's own taskbar edge
   (stacked/overlapping layouts handled; taskbar height queried live from Windows)
 - 🔔 **Wall-clock scheduling** — a reminder due during sleep fires within
-  ~30 s of waking instead of drifting
+  ~10 s of waking instead of drifting
 - 🔊 Generated sound effects: a soft "bloop" on appear, a splash on dismiss
 - 💦 One-shot water-splash animation where you click the pet
 - ⏯️ Tray menu: last/next reminder times, Remind Now, Pause/Resume,
   Start with Windows, Restart (reload config), Exit
-- 🔒 Single-instance guard with crash-safe stale-lock recovery
+- 🔒 Single-instance guard with crash-safe stale-lock recovery (a second
+  launch tells you it's already running instead of exiting silently)
+- 👋 First-run welcome: a setup dialog (interval, your own GIF, autostart),
+  a tray balloon showing where the icon lives, and a hello walk
 - ⚙️ `config.json` for all settings (auto-created on first run); pause state
   and the running countdown survive restarts and reboots
 - 🛠️ `water_pet_ctl.py` controller: `status | start | stop | enable | disable`
@@ -36,6 +39,28 @@ py water_pet.pyw
 Or double-click `water_pet.pyw` — `.pyw` runs without a console window.
 A blue water-drop icon appears in the system tray (the icon is drawn in
 code; no image files are required to run).
+
+## First run & where things live (portable app)
+
+Water Pet is **portable — there is no installation**. The script or exe runs
+from whatever folder it sits in, and that folder is its home:
+
+- `config.json` is created **next to the script/exe** on first run.
+- The exe briefly unpacks itself to a temp folder while running (which is
+  why the very first double-click can take ~5–15 s to show anything);
+  Windows cleans that up automatically.
+- To "uninstall", exit the app and delete its folder. If you enabled
+  Start with Windows, toggle it off first (tray menu), or run
+  `py water_pet_ctl.py disable`.
+
+On the **first run** a small welcome dialog lets you pick the reminder
+interval, your own character GIF, and whether to start with Windows. Then a
+tray balloon points you at the icon and the pet walks across once as a hello.
+
+**Finding the tray icon:** Windows hides new tray icons under the **^**
+(hidden icons) arrow at the right end of the taskbar. To keep Water Pet
+always visible, drag the droplet from the overflow flyout onto the taskbar
+(or Settings → Personalization → Taskbar → Other system tray icons).
 
 ## Tray menu (right-click the blue drop)
 
@@ -54,7 +79,7 @@ code; no image files are required to run).
 One Python process runs a Qt event loop and sleeps between reminders:
 
 - **Scheduling** — the next reminder is stored as a wall-clock timestamp and
-  a light heartbeat (every ≤30 s) checks whether it has passed. Sleep or
+  a light heartbeat (every ≤10 s) checks whether it has passed. Sleep or
   Modern Standby cannot postpone a reminder by the nap length: an overdue
   one fires within one heartbeat of waking.
 - **The pet** — each reminder creates a short-lived frameless window
@@ -89,7 +114,7 @@ defaults themselves live in `DEFAULT_CONFIG` inside `water_pet.pyw`.
 | Key | Default | Meaning |
 |---|---|---|
 | `INTERVAL_MINUTES` | `15` | Minutes between reminders. The countdown restarts after each pet despawns |
-| `GIF_PATH` | `luffy_walker.gif` | Walking character (transparent animated GIF). Relative paths resolve next to the script. Missing → falls back to the bundled `pirate_walker.gif`; `""` → frosted-glass text badge |
+| `GIF_PATH` | `luffy_walker.gif` | Walking character (transparent animated GIF). Relative paths resolve **next to the script/exe first**, then inside the exe's bundled assets — so dropping a GIF beside the downloaded exe just works. Missing → falls back to the bundled `pirate_walker.gif`; `""` → frosted-glass text badge |
 | `SCALE` | `0.6` | Multiplier on the GIF's native size |
 | `SPEED_PX_PER_SEC` | `120` | Walking speed |
 | `DIRECTION` | `right` | `right` = left→right, `left` = right→left. Match the side your GIF faces |
@@ -181,8 +206,8 @@ git push origin main --tags
 
 - **No tray icon** — check the taskbar overflow arrow; Windows hides new
   tray icons by default.
-- **Second launch does nothing** — by design: the single-instance lock makes
-  extra launches exit silently. Use the tray or `water_pet_ctl.py status`.
+- **Second launch** — shows an "already running" message and exits; only one
+  instance ever runs. Use the tray or `water_pet_ctl.py status`.
 - **Pet missed while away** — a pet that spawns while the screen is locked
   walks invisibly; reminders due during sleep fire right after wake.
 - **After restart/reboot** — pause state and the running countdown are
