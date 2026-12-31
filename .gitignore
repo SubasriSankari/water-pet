@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+
+# PyInstaller build output
+build/
+dist/
+*.spec
+
+# Generator previews (scratch output)
+preview_frame.png
+splash_preview.png
+bubble_preview.png
+
+# Personal character GIFs — copyrighted fan art stays out of the public repo.
+# The bundled, code-generated pirate_walker.gif ships instead.
+luffy_walker.gif
+
+# Local packaged bundles
+*.zip
