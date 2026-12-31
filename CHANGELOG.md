@@ -22,6 +22,15 @@ Nothing yet.
 - `config.json` upgrade migration: settings added by newer versions are
   written back into an older config file, preserving user values.
 
+### Fixed
+- Spawn sound now plays when the pet becomes fully visible instead of at
+  off-screen spawn, where it felt disconnected from the animation.
+- Tray tooltip no longer shows a stale next-reminder time; it refreshes on
+  every state change, not just when the menu opens.
+- Reminders now fire within ~10 s of the displayed time (was ~30 s).
+- Sound effects regenerated louder; the click splash was barely audible
+  on speakers at default volume.
+
 ## [1.1.0] — 2026-12-31
 
 ### Added

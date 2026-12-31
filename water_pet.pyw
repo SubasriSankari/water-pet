@@ -348,10 +348,10 @@ class PetWindow(QWidget):
         self._walk_timer.setTimerType(Qt.TimerType.PreciseTimer)
         self._walk_timer.timeout.connect(self._step)
         self._walk_timer.start(1000 // fps)  # 20 ms ≈ 50 FPS
+        self._span = (span_left, span_right)
+        self._announced = False              # spawn sound once, when visible
 
         self.show()
-        _play_sound(self._cfg.get("SPAWN_SOUND", ""),   # soft 'bloop'
-                    self._cfg.get("VOLUME", 60))
 
     def _y_for_x(self) -> int:
         """Feet-on-the-ground y for the current x: the bottom edge of the
@@ -384,6 +384,15 @@ class PetWindow(QWidget):
     def _step(self):
         self._x += self._dx
         self.move(int(self._x), self._y_for_x())
+        # Play the spawn 'bloop' the moment the pet is FULLY on screen —
+        # at spawn it is still off-screen, and a sound a second before
+        # anything is visible feels disconnected.
+        if (not self._announced
+                and self._x >= self._span[0]
+                and self._x + self.width() <= self._span[1]):
+            self._announced = True
+            _play_sound(self._cfg.get("SPAWN_SOUND", ""),
+                        self._cfg.get("VOLUME", 60))
         # Despawn once fully off-screen (past end threshold in either direction).
         if (self._dx > 0 and self._x > self._end_x) or \
            (self._dx < 0 and self._x < self._end_x):
@@ -437,7 +446,8 @@ class WaterReminderApp:
         self._interval = timedelta(minutes=self._cfg["INTERVAL_MINUTES"])
         self._next_due: datetime | None = datetime.now() + self._interval
         self._restore_state()                # pause + countdown survive restarts
-        tick_s = max(1, min(30, int(self._interval.total_seconds()) // 10))
+        # ≤10 s tick: the pet arrives within 10 s of the displayed time.
+        tick_s = max(1, min(10, int(self._interval.total_seconds()) // 10))
         self._timer = QTimer()
         self._timer.setTimerType(Qt.TimerType.CoarseTimer)
         self._timer.setInterval(tick_s * 1000)
@@ -553,7 +563,11 @@ class WaterReminderApp:
         self._update_tooltip()
 
     def _write_status(self):
-        """Mirror state to a temp JSON file for water_pet_ctl.py status."""
+        """Mirror state to a temp JSON file for water_pet_ctl.py status,
+        and keep the tray tooltip in step (it otherwise shows a stale
+        next-reminder time until the menu is opened)."""
+        if hasattr(self, "_tray"):
+            self._update_tooltip()
         nxt = self._next_reminder()
         try:
             with open(STATUS_FILE, "w", encoding="utf-8") as f:

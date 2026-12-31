@@ -15,7 +15,7 @@ import wave
 from pathlib import Path
 
 RATE = 22050          # samples per second
-VOL = 0.38            # master volume (0..1), kept gentle
+VOL = 0.70            # master volume (0..1) — runtime VOLUME scales it down
 
 
 def write_wav(path: Path, samples: list[float]):
@@ -60,7 +60,7 @@ def splash() -> list[float]:
         prev = prev * 0.82 + noise * 0.18    # one-pole low-pass
         env = math.exp(-9.0 * t)
         slap = math.exp(-80.0 * t) * 0.8     # initial impact
-        out.append(VOL * (prev * 2.2 * env + slap * noise * 0.3))
+        out.append(VOL * (prev * 3.0 * env + slap * noise * 0.4))
     return out
 
 
